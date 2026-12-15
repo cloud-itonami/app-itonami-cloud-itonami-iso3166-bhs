@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-bhs
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.bhsmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-bhs")
+  (:iri-base "https://itonami.cloud/ns/bhs-market-entry-compliance#")
+
+  (class :bhs-market-entry-compliance/MarketEntryApplication
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/entityId)
+    (:required [:bhs-market-entry-compliance/entityId :bhs-market-entry-compliance/applicantName :bhs-market-entry-compliance/registrationNumber :bhs-market-entry-compliance/submissionTimestamp :bhs-market-entry-compliance/currentPhase :bhs-market-entry-compliance/isApproved :bhs-market-entry-compliance/entryId :bhs-market-entry-compliance/ledgerEntryId])
+    (:invariant "Every phase transition must be authorized by the governor policy; no application may skip phases.")
+    (:meaning "governor"))
+
+  (class :bhs-market-entry-compliance/StatuteCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/entryId)
+    (:required [:bhs-market-entry-compliance/entryId :bhs-market-entry-compliance/iso3166Code :bhs-market-entry-compliance/statuteTitle :bhs-market-entry-compliance/sourceUrl :bhs-market-entry-compliance/retrievedAt :bhs-market-entry-compliance/summaryText])
+    (:invariant "Every statute entry must cite a source URL that was actually fetched and read on :statute/retrieved-at; no entry without spec-basis may exis")
+    (:meaning "catalog-source-of-truth"))
+
+  (class :bhs-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/entryId)
+    (:required [:bhs-market-entry-compliance/entryId :bhs-market-entry-compliance/iso3166Code :bhs-market-entry-compliance/category :bhs-market-entry-compliance/name :bhs-market-entry-compliance/sourceUrl :bhs-market-entry-compliance/retrievedAt :bhs-market-entry-compliance/summaryText])
+    (:invariant "Every culture entry must cite a source URL that was actually fetched and read on :culture/retrieved-at; an item not in culture.facts/catalog")
+    (:meaning "catalog-source-of-truth"))
+
+  (class :bhs-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/phaseId)
+    (:required [:bhs-market-entry-compliance/phaseId :bhs-market-entry-compliance/phaseName :bhs-market-entry-compliance/sequenceOrder :bhs-market-entry-compliance/isTerminal :bhs-market-entry-compliance/governorPolicy :bhs-market-entry-compliance/entityId])
+    (:invariant "Vendor registration requires a valid company registry number; duplicate registrations are rejected.")
+    (:meaning "registry"))
+
+  (class :bhs-market-entry-compliance/ProcurementRegistryRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/recordId)
+    (:required [:bhs-market-entry-compliance/recordId :bhs-market-entry-compliance/vendorName :bhs-market-entry-compliance/vendorRegistrationNumber :bhs-market-entry-compliance/eligibilityScore :bhs-market-entry-compliance/lastUpdated :bhs-market-entry-compliance/isActive :bhs-market-entry-compliance/entryId])
+    (:invariant "Ledger entries are append-only and immutable; once written, they cannot be modified or deleted.")
+    (:meaning "audit-ledger"))
+
+  (class :bhs-market-entry-compliance/ComplianceAuditLedgerEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:bhs-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :bhs-market-entry-compliance/ledgerEntryId)
+    (:required [:bhs-market-entry-compliance/ledgerEntryId :bhs-market-entry-compliance/actionType :bhs-market-entry-compliance/actorId :bhs-market-entry-compliance/occurredAt :bhs-market-entry-compliance/decisionOutcome :bhs-market-entry-compliance/isVerified :bhs-market-entry-compliance/phaseId])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "An immutable audit ledger entry recording a compliance decision or state transition."))
+
+  (relation :bhs-market-entry-compliance/applicationPhase
+    (:from :bhs-market-entry-compliance/MarketEntryApplication)
+    (:to :bhs-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :bhs-market-entry-compliance/entityId))
+
+  (relation :bhs-market-entry-compliance/statuteApplication
+    (:from :bhs-market-entry-compliance/StatuteCatalogEntry)
+    (:to :bhs-market-entry-compliance/MarketEntryApplication)
+    (:foreign-key :bhs-market-entry-compliance/entryId))
+
+  (relation :bhs-market-entry-compliance/cultureProcurement
+    (:from :bhs-market-entry-compliance/CultureCatalogEntry)
+    (:to :bhs-market-entry-compliance/ProcurementRegistryRecord)
+    (:foreign-key :bhs-market-entry-compliance/entryId))
+
+  (relation :bhs-market-entry-compliance/auditApplication
+    (:from :bhs-market-entry-compliance/ComplianceAuditLedgerEntry)
+    (:to :bhs-market-entry-compliance/MarketEntryApplication)
+    (:foreign-key :bhs-market-entry-compliance/ledgerEntryId))
+
+  (relation :bhs-market-entry-compliance/phaseAudit
+    (:from :bhs-market-entry-compliance/MarketEntryPhase)
+    (:to :bhs-market-entry-compliance/ComplianceAuditLedgerEntry)
+    (:foreign-key :bhs-market-entry-compliance/phaseId))
+
+  (action :bhs-market-entry-compliance/submit-market-entry-application
+    (:target :bhs-market-entry-compliance/MarketEntryApplication)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates a new market-entry application and advances it to the initial phase."))
+
+  (action :bhs-market-entry-compliance/advance-market-entry-phase
+    (:target :bhs-market-entry-compliance/MarketEntryApplication)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Moves an application to the next phase in the governance pipeline, subject to governor policy."))
+
+  (action :bhs-market-entry-compliance/register-procurement-vendor
+    (:target :bhs-market-entry-compliance/ProcurementRegistryRecord)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Registers a vendor in the public procurement registry and computes initial eligibility."))
+
+  (action :bhs-market-entry-compliance/verify-culture-catalog-entry
+    (:target :bhs-market-entry-compliance/CultureCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a culture catalog entry as verified against its cited source URL."))
+
+  (action :bhs-market-entry-compliance/record-compliance-audit
+    (:target :bhs-market-entry-compliance/ComplianceAuditLedgerEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Appends an immutable audit ledger entry for a compliance decision or state transition."))
+
+)
